@@ -4,6 +4,17 @@ All notable changes to mgi-link are documented here.
 
 ## [Unreleased]
 
+## [0.10.2] - 2026-12-03
+
+### Changed
+
+- Pin immutable MGI data release to `data-mgi-6643a6289b499acf` (MGI reports of 2026-11-30; 656,906 markers, 142,187 alleles, 286,279 genotype-phenotype rows, 15,430 MP terms, 21,928 orthologs, 4,463 disease models).
+- Add `mgi_link/data/pool.py` to `container-release.json` `data.image_allowlist` for the new bounded SQLite read pool.
+
+### Fixed
+
+- Bounded SQLite connection pool (`mgi_link/data/pool.py`), `asyncio.to_thread` offload and throttle lock for MouseMine requests, unused `orjson` dependency removal, and CI/Docker hardening.
+
 ## [0.10.1] - 2026-11-26
 
 ### Fixed

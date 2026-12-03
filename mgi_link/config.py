@@ -52,9 +52,9 @@ _MUTABLE_TAGS = frozenset({"latest", "main", "master", "head", "stable", "curren
 # The one reviewed data release the init sidecar restores (a published
 # `data-mgi-*` release of this repository). Change it only in a reviewed PR,
 # together with container-release.json (tests/test_data_release_identity.py).
-DATA_RELEASE_TAG = "data-mgi-5f11fe44b4ba9e20"
-DATA_COMPRESSED_SHA256 = "d1e614537043ed14fd2dd784e1e41b061396c97261a9fbf45a902f950aa85e40"
-DATA_EXPANDED_SHA256 = "5f11fe44b4ba9e205cb688f69be111f73a4b684459f49aa572822e9a536926d6"
+DATA_RELEASE_TAG = "data-mgi-6643a6289b499acf"
+DATA_COMPRESSED_SHA256 = "64de29ebcfaf4c3b3bbeb9b3618ae5093f93a93ef76276a518c7e2d0d3b65203"
+DATA_EXPANDED_SHA256 = "6643a6289b499acf6a690c0275bc8e84722e78adf3c6ad3888297a2bcc51aaa1"
 
 
 class ImmutableDataRequirement(BaseModel):
