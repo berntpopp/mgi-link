@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "mgi-link"
-version = "0.10.2"
+version = "0.10.3"
 description = "MCP/API server that grounds mouse-genetics work in the MGI (Mouse Genome Informatics) dataset"
 readme = "README.md"
 license = { text = "MIT" }
@@ -37,6 +37,7 @@ dependencies = [
     "typer>=0.27.2,<1.0.0",
     "mcp[cli]>=2.3.0,<3.0.0",
     "fastmcp>=4.2.2,<5.0.0",
+    "genefoundry-core>=0.2.0,<1.0.0",
 ]
 
 [dependency-groups]
@@ -61,6 +62,9 @@ Repository = "https://github.com/berntpopp/mgi-link"
 mgi-link = "server:main"
 mgi-link-mcp = "mcp_server:main"
 mgi-link-data = "mgi_link.ingest.cli:main"
+
+[tool.uv.sources]
+genefoundry-core = { url = "https://github.com/berntpopp/genefoundry-core/releases/download/v0.2.0/genefoundry_core-0.2.0-py3-none-any.whl" }
 
 [tool.hatch.build.targets.wheel]
 packages = ["mgi_link"]

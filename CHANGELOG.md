@@ -4,6 +4,12 @@ All notable changes to mgi-link are documented here.
 
 ## [Unreleased]
 
+## [0.10.3] - 2026-12-03
+
+### Changed
+
+- Adopt `genefoundry-core` v0.2.0 (`ReadOnlySqlitePool` with 64 MiB `mmap_size`, build-time `finalize_readonly_db()` running `ANALYZE` + `PRAGMA optimize`, and `DataVersionHeaderMiddleware` emitting `X-GF-Data-Version`).
+
 ## [0.10.2] - 2026-12-03
 
 ### Changed

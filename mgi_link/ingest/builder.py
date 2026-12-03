@@ -389,6 +389,9 @@ def build_database(
                 build_duration_s=None if build_utc else round(time.perf_counter() - start, 3),
             )
             _insert_meta(conn, meta)
+            from genefoundry_core.sqlite_pool import finalize_readonly_db
+
+            finalize_readonly_db(conn)
             conn.commit()
         finally:
             conn.close()

@@ -28,12 +28,14 @@ if TYPE_CHECKING:
 def create_unified_app() -> FastAPI:
     """Create the shared FastAPI host with outer and native strict guards."""
     from fastmcp.server.http import HostOriginGuardMiddleware
+    from genefoundry_core.http_security import add_data_version_header
 
     from mgi_link.app import create_app
     from mgi_link.config import settings
     from mgi_link.mcp.facade import create_mgi_mcp
 
     fastapi_app = create_app()
+    add_data_version_header(fastapi_app, lambda: settings.immutable_data.release_tag)
     fastapi_app.add_middleware(
         HostOriginGuardMiddleware,
         allowed_hosts=settings.allowed_hosts,
