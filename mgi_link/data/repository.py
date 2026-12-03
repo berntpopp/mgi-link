@@ -11,10 +11,14 @@ from __future__ import annotations
 import json
 import sqlite3
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
+from mgi_link.data.pool import ReadOnlySqlitePool
 from mgi_link.data.repository_ontology import MpOntologyMixin
 from mgi_link.exceptions import DataUnavailableError
+
+if TYPE_CHECKING:
+    from contextlib import AbstractContextManager
 
 _TYPE_PRIORITY = {"current": 0, "synonym": 1}
 
@@ -29,22 +33,22 @@ class MgiRepository(MpOntologyMixin):
             raise DataUnavailableError(
                 f"MGI database not found at {self._path}. Build it with `mgi-link-data build`."
             )
-        try:
-            self._conn = sqlite3.connect(
-                f"file:{self._path}?mode=ro",
-                uri=True,
-                check_same_thread=False,
-            )
-        except sqlite3.Error as exc:  # pragma: no cover - rare OS-level failure
-            raise DataUnavailableError(f"Cannot open MGI database at {self._path}: {exc}.") from exc
-        self._conn.row_factory = sqlite3.Row
+        self._pool = ReadOnlySqlitePool(self._path)
+
+    def _connection(self) -> AbstractContextManager[sqlite3.Connection]:
+        return self._pool.connection()
+
+    @property
+    def _conn(self) -> sqlite3.Connection:
+        """Legacy read-only connection handle for callers/tests inspecting SQLite directly."""
+        return self._pool.compat_connection()
 
     # -- provenance ------------------------------------------------------------
 
     def get_meta(self) -> dict[str, Any]:
         """Return build provenance from the ``meta`` table."""
         try:
-            row = self._conn.execute("SELECT * FROM meta WHERE id = 1").fetchone()
+            row = self._pool.fetchone("SELECT * FROM meta WHERE id = 1")
         except sqlite3.Error as exc:
             raise DataUnavailableError(
                 f"MGI database at {self._path} is unreadable: {exc}."
@@ -69,34 +73,32 @@ class MgiRepository(MpOntologyMixin):
 
     def get_marker(self, mgi_id: str) -> dict[str, Any] | None:
         """Return the full marker record for an MGI id, or ``None``."""
-        row = self._conn.execute("SELECT * FROM marker WHERE mgi_id = ?", (mgi_id,)).fetchone()
+        row = self._pool.fetchone("SELECT * FROM marker WHERE mgi_id = ?", (mgi_id,))
         return self._marker_from_row(row) if row is not None else None
 
     def get_marker_by_symbol(self, symbol: str) -> dict[str, Any] | None:
         """Return the marker whose symbol matches (case-insensitive)."""
-        row = self._conn.execute(
-            "SELECT * FROM marker WHERE symbol_upper = ?", (symbol.upper(),)
-        ).fetchone()
+        row = self._pool.fetchone("SELECT * FROM marker WHERE symbol_upper = ?", (symbol.upper(),))
         return self._marker_from_row(row) if row is not None else None
 
     # -- resolution ------------------------------------------------------------
 
     def lookup_symbol(self, symbol: str) -> list[tuple[str, str]]:
         """Return ``(mgi_id, symbol_type)`` rows for a symbol, best type first."""
-        rows = self._conn.execute(
+        rows = self._pool.fetchall(
             "SELECT mgi_id, symbol_type FROM marker_lookup WHERE lookup_symbol = ?",
             (symbol.upper(),),
-        ).fetchall()
+        )
         pairs = [(r["mgi_id"], r["symbol_type"]) for r in rows]
         pairs.sort(key=lambda p: _TYPE_PRIORITY.get(p[1], 9))
         return pairs
 
     def lookup_by_xref(self, source: str, value: str) -> list[str]:
         """Return MGI ids whose ``source`` cross-reference equals ``value``."""
-        rows = self._conn.execute(
+        rows = self._pool.fetchall(
             "SELECT DISTINCT mgi_id FROM xref WHERE source = ? AND value_upper = ?",
             (source, value.strip().upper()),
-        ).fetchall()
+        )
         return [r["mgi_id"] for r in rows]
 
     # -- search ----------------------------------------------------------------
@@ -116,7 +118,7 @@ class MgiRepository(MpOntologyMixin):
             exact_sql += " AND m.marker_type = ?"
             eparams.append(marker_type)
         exact_sql += " ORDER BY CASE ml.symbol_type WHEN 'current' THEN 0 ELSE 1 END"
-        exact_rows = self._conn.execute(exact_sql, tuple(eparams)).fetchall()
+        exact_rows = self._pool.fetchall(exact_sql, tuple(eparams))
 
         results: list[dict[str, Any]] = []
         seen: set[str] = set()
@@ -156,7 +158,7 @@ class MgiRepository(MpOntologyMixin):
         sql += " ORDER BY rank LIMIT ?"
         params.append(limit)
         try:
-            return self._conn.execute(sql, tuple(params)).fetchall()
+            return self._pool.fetchall(sql, tuple(params))
         except sqlite3.Error:
             return self._search_like(query, limit=limit, marker_type=marker_type)
 
@@ -172,7 +174,8 @@ class MgiRepository(MpOntologyMixin):
             sql += " AND m.marker_type = ?"
             params.append(marker_type)
         try:
-            return int(self._conn.execute(sql, tuple(params)).fetchone()["n"])
+            row = self._pool.fetchone(sql, tuple(params))
+            return int(row["n"]) if row is not None else 0
         except sqlite3.Error:
             pattern = "%" + query.upper().replace("%", "").replace("_", "") + "%"
             like = (
@@ -182,7 +185,8 @@ class MgiRepository(MpOntologyMixin):
             if marker_type:
                 like += " AND marker_type = ?"
                 lparams.append(marker_type)
-            return int(self._conn.execute(like, tuple(lparams)).fetchone()["n"])
+            row = self._pool.fetchone(like, tuple(lparams))
+            return int(row["n"]) if row is not None else 0
 
     def _search_like(self, query: str, *, limit: int, marker_type: str | None) -> list[sqlite3.Row]:
         pattern = "%" + query.upper().replace("%", "").replace("_", "") + "%"
@@ -196,7 +200,7 @@ class MgiRepository(MpOntologyMixin):
             params.append(marker_type)
         sql += " ORDER BY symbol LIMIT ?"
         params.append(limit)
-        return self._conn.execute(sql, tuple(params)).fetchall()
+        return self._pool.fetchall(sql, tuple(params))
 
     @staticmethod
     def _summary_from_row(row: sqlite3.Row) -> dict[str, Any]:
@@ -226,7 +230,7 @@ class MgiRepository(MpOntologyMixin):
         if limit is not None:
             sql += " LIMIT ?"
             params.append(limit)
-        rows = self._conn.execute(sql, tuple(params)).fetchall()
+        rows = self._pool.fetchall(sql, tuple(params))
         return [self._allele_from_row(r) for r in rows]
 
     @staticmethod
@@ -244,11 +248,11 @@ class MgiRepository(MpOntologyMixin):
 
     def allele_category_counts(self, marker_id: str) -> dict[str, int]:
         """Return ``{allele_type: count}`` for a marker, plus the total."""
-        rows = self._conn.execute(
+        rows = self._pool.fetchall(
             "SELECT COALESCE(allele_type, 'Unspecified') AS t, COUNT(*) AS n "
             "FROM allele WHERE marker_id = ? GROUP BY allele_type ORDER BY n DESC",
             (marker_id,),
-        ).fetchall()
+        )
         return {r["t"]: r["n"] for r in rows}
 
     # -- phenotypes ------------------------------------------------------------
@@ -270,7 +274,7 @@ class MgiRepository(MpOntologyMixin):
         if limit is not None:
             sql += " LIMIT ?"
             params.append(limit)
-        rows = self._conn.execute(sql, tuple(params)).fetchall()
+        rows = self._pool.fetchall(sql, tuple(params))
         return [
             {
                 "mp_id": r["mp_id"],
@@ -305,7 +309,7 @@ class MgiRepository(MpOntologyMixin):
         if limit is not None:
             sql += " LIMIT ?"
             params.append(limit)
-        rows = self._conn.execute(sql, tuple(params)).fetchall()
+        rows = self._pool.fetchall(sql, tuple(params))
         return [
             {
                 "mp_id": r["mp_id"],
@@ -323,7 +327,8 @@ class MgiRepository(MpOntologyMixin):
         if system_id:
             sql += " AND gp.mp_id IN (SELECT mp_id FROM mp_closure WHERE ancestor_id = ?)"
             params.append(system_id)
-        return int(self._conn.execute(sql, tuple(params)).fetchone()["n"])
+        row = self._pool.fetchone(sql, tuple(params))
+        return int(row["n"]) if row is not None else 0
 
     def count_phenotype_rows(self, marker_id: str, *, system_id: str | None = None) -> int:
         """Per-genotype annotation-row count for a marker (full-view total)."""
@@ -332,21 +337,23 @@ class MgiRepository(MpOntologyMixin):
         if system_id:
             sql += " AND gp.mp_id IN (SELECT mp_id FROM mp_closure WHERE ancestor_id = ?)"
             params.append(system_id)
-        return int(self._conn.execute(sql, tuple(params)).fetchone()["n"])
+        row = self._pool.fetchone(sql, tuple(params))
+        return int(row["n"]) if row is not None else 0
 
     def phenotype_summary(self, marker_id: str) -> dict[str, int]:
         """Return phenotype-summary counts for a marker (the page header line)."""
-        row = self._conn.execute(
-            "SELECT COUNT(DISTINCT mp_id) AS phenotypes, "
-            "COUNT(DISTINCT genetic_background) AS backgrounds, "
-            "COUNT(DISTINCT genotype_id) AS genotypes, "
-            "COUNT(DISTINCT pubmed_id) AS references_ "
-            "FROM genopheno WHERE marker_id = ?",
-            (marker_id,),
-        ).fetchone()
-        allele_rows = self._conn.execute(
-            "SELECT allele_ids FROM genopheno WHERE marker_id = ?", (marker_id,)
-        ).fetchall()
+        with self._connection() as conn:
+            row = conn.execute(
+                "SELECT COUNT(DISTINCT mp_id) AS phenotypes, "
+                "COUNT(DISTINCT genetic_background) AS backgrounds, "
+                "COUNT(DISTINCT genotype_id) AS genotypes, "
+                "COUNT(DISTINCT pubmed_id) AS references_ "
+                "FROM genopheno WHERE marker_id = ?",
+                (marker_id,),
+            ).fetchone()
+            allele_rows = conn.execute(
+                "SELECT allele_ids FROM genopheno WHERE marker_id = ?", (marker_id,)
+            ).fetchall()
         alleles: set[str] = set()
         for r in allele_rows:
             if r["allele_ids"]:
@@ -361,7 +368,7 @@ class MgiRepository(MpOntologyMixin):
 
     def phenotype_overview(self, marker_id: str) -> list[dict[str, Any]]:
         """Return per top-level MP system the distinct annotated terms for a marker."""
-        rows = self._conn.execute(
+        rows = self._pool.fetchall(
             "SELECT s.mp_id AS system_id, s.name AS system_name, s.display_order, "
             "gp.mp_id AS mp_id, t.name AS mp_term "
             "FROM mp_top_system s "
@@ -370,7 +377,7 @@ class MgiRepository(MpOntologyMixin):
             "LEFT JOIN mp_term t ON t.mp_id = gp.mp_id "
             "ORDER BY s.display_order, t.name",
             (marker_id,),
-        ).fetchall()
+        )
         systems: dict[str, dict[str, Any]] = {}
         for r in rows:
             sys = systems.setdefault(
@@ -401,7 +408,7 @@ class MgiRepository(MpOntologyMixin):
                 "FROM genopheno gp JOIN marker m ON m.mgi_id = gp.marker_id "
                 "WHERE gp.mp_id = ? ORDER BY m.symbol LIMIT ?"
             )
-        rows = self._conn.execute(sql, (mp_id, limit)).fetchall()
+        rows = self._pool.fetchall(sql, (mp_id, limit))
         return [
             {
                 "mgi_id": r["marker_id"],
@@ -421,22 +428,23 @@ class MgiRepository(MpOntologyMixin):
             )
         else:
             sql = "SELECT COUNT(DISTINCT gp.marker_id) AS n FROM genopheno gp WHERE gp.mp_id = ?"
-        return int(self._conn.execute(sql, (mp_id,)).fetchone()["n"])
+        row = self._pool.fetchone(sql, (mp_id,))
+        return int(row["n"]) if row is not None else 0
 
     # -- orthologs & diseases --------------------------------------------------
 
     def get_ortholog(self, mgi_id: str) -> dict[str, Any] | None:
         """Return the mouse->human ortholog record for an MGI id, or ``None``."""
-        row = self._conn.execute("SELECT * FROM ortholog WHERE mgi_id = ?", (mgi_id,)).fetchone()
+        row = self._pool.fetchone("SELECT * FROM ortholog WHERE mgi_id = ?", (mgi_id,))
         return dict(row) if row is not None else None
 
     def get_diseases(self, marker_id: str) -> list[dict[str, Any]]:
         """Return human-mouse disease models for a marker."""
-        rows = self._conn.execute(
+        rows = self._pool.fetchall(
             "SELECT doid, disease_name, omim_ids FROM disease_model WHERE marker_id = ? "
             "ORDER BY disease_name",
             (marker_id,),
-        ).fetchall()
+        )
         return [
             {
                 "doid": r["doid"],
@@ -447,5 +455,5 @@ class MgiRepository(MpOntologyMixin):
         ]
 
     def close(self) -> None:
-        """Release the underlying database connection."""
-        self._conn.close()
+        """Release all pooled database connections."""
+        self._pool.close()

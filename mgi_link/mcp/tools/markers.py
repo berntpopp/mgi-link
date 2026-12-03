@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from typing import TYPE_CHECKING, Annotated, Any
 
 from pydantic import Field
@@ -42,7 +43,7 @@ def register_marker_tools(mcp: FastMCP) -> None:
         query: QueryStr, response_mode: ResponseMode = "compact"
     ) -> dict[str, Any]:
         async def call() -> dict[str, Any]:
-            payload = get_mgi_service().resolve(query, response_mode)
+            payload = await asyncio.to_thread(get_mgi_service().resolve, query, response_mode)
             meta: dict[str, Any] = {"next_commands": after_resolve(payload)}
             source = payload.pop("source", None)
             if source is not None:
@@ -75,7 +76,7 @@ def register_marker_tools(mcp: FastMCP) -> None:
         query: QueryStr, response_mode: ResponseMode = "compact"
     ) -> dict[str, Any]:
         async def call() -> dict[str, Any]:
-            payload = get_mgi_service().get_marker(query, response_mode)
+            payload = await asyncio.to_thread(get_mgi_service().get_marker, query, response_mode)
             meta: dict[str, Any] = {"next_commands": after_get_marker(payload)}
             source = payload.pop("source", None)
             partial = payload.pop("partial", None)
@@ -133,8 +134,12 @@ def register_marker_tools(mcp: FastMCP) -> None:
         response_mode: ResponseMode = "compact",
     ) -> dict[str, Any]:
         async def call() -> dict[str, Any]:
-            payload = get_mgi_service().search(
-                query, marker_type=marker_type, limit=limit, mode=response_mode
+            payload = await asyncio.to_thread(
+                get_mgi_service().search,
+                query,
+                marker_type=marker_type,
+                limit=limit,
+                mode=response_mode,
             )
             payload["_meta"] = {"next_commands": after_search(query, payload)}
             return payload

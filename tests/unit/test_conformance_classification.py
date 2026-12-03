@@ -2,15 +2,22 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from tests.conformance.test_transport_v1 import test_mcp_transport_standard_v1
 
 
-def test_mcp_transport_probe_is_an_integration_test() -> None:
-    """A probe that opens a TCP connection must bypass the unit network deny fixture."""
+def test_mcp_transport_probe_is_opt_in_and_bypasses_unit_network_deny() -> None:
+    """The vendored probe stays skipped without CONFORMANCE_MCP_URL and lives under
+    ``tests/conformance/`` so ``deny_network_for_unit_tests`` exempts it."""
     markers = getattr(test_mcp_transport_standard_v1, "pytestmark", [])
-    assert any(marker.name == "integration" for marker in markers)
+    assert any(marker.name == "skipif" for marker in markers)
+    conftest_text = (Path(__file__).resolve().parents[1] / "conftest.py").read_text(
+        encoding="utf-8"
+    )
+    assert '"tests/conformance"' in conftest_text
 
 
 def test_unit_socket_connection_is_blocked() -> None:

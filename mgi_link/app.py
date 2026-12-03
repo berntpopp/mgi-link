@@ -12,6 +12,7 @@ from mgi_link import __version__
 from mgi_link.buildinfo import build_info
 from mgi_link.config import settings
 from mgi_link.logging_config import configure_logging
+from mgi_link.mcp.service_adapters import reset_mgi_service
 from mgi_link.services.refresh import (
     bootstrap_data,
     start_refresh_scheduler,
@@ -33,6 +34,7 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
         yield
     finally:
         await stop_refresh_scheduler(refresh_task)
+        reset_mgi_service()
         logger.info("mgi-link shutting down")
 
 

@@ -51,12 +51,14 @@ def get_mgi_service() -> MgiService:
     return _service
 
 
-def reset_mgi_service() -> None:
-    """Drop the cached service (closing its fallback client) so the next call re-opens."""
+def reset_mgi_service(*, close: bool = True) -> None:
+    """Drop the cached service (optionally closing its repository and fallback client)."""
     global _service
-    if _service is not None:
-        _service.close()
-    _service = None
+    old, _service = _service, None
+    if old is not None and close:
+        old.close()
+        if isinstance(old, MgiService) and isinstance(old._repo, MgiRepository):
+            old._repo.close()
 
 
 def set_mgi_service(service: MgiService | None) -> None:

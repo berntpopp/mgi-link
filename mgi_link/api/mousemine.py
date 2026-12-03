@@ -8,6 +8,7 @@ the rare blocking call during a cold start is an accepted trade-off.
 
 from __future__ import annotations
 
+import threading
 import time
 from typing import TYPE_CHECKING, Any
 from xml.sax.saxutils import quoteattr
@@ -74,6 +75,7 @@ class MouseMineClient:
         )
         self._min_interval = 1.0 / config.rate_limit_per_s if config.rate_limit_per_s > 0 else 0.0
         self._last = 0.0
+        self._throttle_lock = threading.Lock()
 
     def close(self) -> None:
         """Close the underlying HTTP connection pool."""
@@ -84,10 +86,11 @@ class MouseMineClient:
     def _throttle(self) -> None:
         if self._min_interval <= 0:
             return
-        wait = self._min_interval - (time.monotonic() - self._last)
-        if wait > 0:
-            time.sleep(wait)
-        self._last = time.monotonic()
+        with self._throttle_lock:
+            wait = self._min_interval - (time.monotonic() - self._last)
+            if wait > 0:
+                time.sleep(wait)
+            self._last = time.monotonic()
 
     def _rows(self, query_xml: str) -> list[list[Any]]:
         """Issue the query with retries; return the positional results list."""

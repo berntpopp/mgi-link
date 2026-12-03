@@ -43,7 +43,7 @@ async def _refresh_loop(config: MgiDataConfig, logger: Any) -> None:
         try:
             result = await asyncio.to_thread(rebuild, config, force=False)
             if result.changed:
-                reset_mgi_service()
+                reset_mgi_service(close=False)
                 logger.info("mgi_data_refreshed", release=result.meta.release)
             else:
                 logger.debug("mgi_data_unchanged")
