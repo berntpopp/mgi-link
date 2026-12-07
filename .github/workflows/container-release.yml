@@ -9,12 +9,13 @@ concurrency:
   group: container-release-${{ github.repository }}-${{ github.ref }}
   cancel-in-progress: false
 
-permissions:
-  attestations: write
-  contents: write
-  id-token: write
-  packages: write
+permissions: {}
 
 jobs:
   release:
+    permissions:
+      attestations: write
+      contents: write
+      id-token: write
+      packages: write
     uses: berntpopp/genefoundry-router/.github/workflows/_container-release.yml@1036947aa48dc48c8371d64a83c4bc513bca2bce # genefoundry-router v0.16.2
