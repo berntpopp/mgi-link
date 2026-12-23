@@ -19,6 +19,7 @@ jobs:
   container-security:
     name: Container scan and SBOM
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
       - name: Checkout
