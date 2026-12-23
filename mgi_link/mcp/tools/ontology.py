@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from typing import TYPE_CHECKING, Annotated, Any
 
 from pydantic import Field
@@ -35,7 +36,7 @@ def register_ontology_tools(mcp: FastMCP) -> None:
     )
     async def get_mp_term(mp_id: MpIdStr) -> dict[str, Any]:
         async def call() -> dict[str, Any]:
-            payload = get_mgi_service().get_mp_term(mp_id)
+            payload = await asyncio.to_thread(get_mgi_service().get_mp_term, mp_id)
             payload["_meta"] = {"next_commands": after_mp_term(payload)}
             return payload
 
@@ -72,7 +73,9 @@ def register_ontology_tools(mcp: FastMCP) -> None:
         limit: Annotated[int, Field(ge=1, le=200, description="Max hits (default 25).")] = 25,
     ) -> dict[str, Any]:
         async def call() -> dict[str, Any]:
-            payload = get_mgi_service().search_phenotype_terms(query, limit=limit)
+            payload = await asyncio.to_thread(
+                get_mgi_service().search_phenotype_terms, query, limit=limit
+            )
             payload["_meta"] = {"next_commands": after_search_terms(query, payload)}
             return payload
 

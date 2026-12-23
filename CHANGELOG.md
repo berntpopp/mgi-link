@@ -4,6 +4,24 @@ All notable changes to mgi-link are documented here.
 
 ## [Unreleased]
 
+## [0.10.4] - 2026-12-23
+
+### Changed
+
+- Adopt `genefoundry-core` 0.2.1, pinned by commit, and refresh all locked dependencies.
+- Bump `github/codeql-action` to v4.39.6; bound the container-security job at 30 minutes.
+
+### Fixed
+
+- A human gene with several mouse orthologs (AGTR1, AMY1A) returns `ambiguous_query` with the
+  candidates, as documented, instead of silently picking one.
+- A refresh whose build failed after the download is retried on the next run. Upstream's 304
+  answers previously left the old index in place until the reports changed again.
+- `/health` hashes the index, and allele, phenotype, ortholog, ontology and diagnostics tools
+  query it, off the event loop.
+- The stdio transport now stops on SIGTERM and Ctrl-C; a handler meant for the HTTP server
+  swallowed both.
+
 ## [0.10.3] - 2026-12-03
 
 ### Changed

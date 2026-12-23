@@ -51,9 +51,14 @@ async def _run() -> None:
         if shutdown_task is None or shutdown_task.done():
             shutdown_task = asyncio.create_task(manager.shutdown())
 
-    signal.signal(signal.SIGINT, _signal)
-    if hasattr(signal, "SIGTERM"):
-        signal.signal(signal.SIGTERM, _signal)
+    if args.transport == "stdio":
+        # No server object to stop: a custom handler would only swallow the signal, and
+        # asyncio's SIGINT handler waits for the blocked stdin reader. Let both terminate.
+        signal.signal(signal.SIGINT, signal.SIG_DFL)
+    else:
+        signal.signal(signal.SIGINT, _signal)
+        if hasattr(signal, "SIGTERM"):
+            signal.signal(signal.SIGTERM, _signal)
 
     try:
         if args.transport == "unified":

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from typing import TYPE_CHECKING, Annotated, Any, Literal
 
 from pydantic import Field
@@ -70,7 +71,7 @@ def register_discovery_tools(mcp: FastMCP) -> None:
     )
     async def get_diagnostics() -> dict[str, Any]:
         async def call() -> dict[str, Any]:
-            payload = get_mgi_service().get_diagnostics()
+            payload = await asyncio.to_thread(get_mgi_service().get_diagnostics)
             payload["build"] = build_info()
             payload["live_fallback"] = {
                 "enabled": settings.mousemine.enable_live_fallback,
