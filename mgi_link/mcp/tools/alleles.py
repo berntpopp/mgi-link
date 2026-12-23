@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from typing import TYPE_CHECKING, Annotated, Any
 
 from pydantic import Field
@@ -58,8 +59,12 @@ def register_allele_tools(mcp: FastMCP) -> None:
         response_mode: ResponseMode = "compact",
     ) -> dict[str, Any]:
         async def call() -> dict[str, Any]:
-            payload = get_mgi_service().get_alleles(
-                query, allele_type=allele_type, limit=limit, mode=response_mode
+            payload = await asyncio.to_thread(
+                get_mgi_service().get_alleles,
+                query,
+                allele_type=allele_type,
+                limit=limit,
+                mode=response_mode,
             )
             payload["_meta"] = {"next_commands": after_alleles(payload)}
             return payload

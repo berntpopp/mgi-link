@@ -457,7 +457,12 @@ def rebuild(config: MgiDataConfig, *, force: bool) -> RebuildResult:
         download = download_bulk(config, force=force)
         if not download.changed and config.db_path.exists():
             existing = read_meta(config.db_path)
-            if existing is not None:
+            # A 304 only says the *files* are current: an earlier run may have downloaded
+            # them and then failed to build, so compare with what this index was built from.
+            if (
+                existing is not None
+                and json.loads(existing.source_validators) == download.validators()
+            ):
                 return RebuildResult(meta=existing, changed=False, not_modified=True)
         meta = _build_from_download(config, download)
     return RebuildResult(meta=meta, changed=True, not_modified=False)

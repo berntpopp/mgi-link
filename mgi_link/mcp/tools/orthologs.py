@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from typing import TYPE_CHECKING, Any
 
 from mgi_link.mcp.annotations import READ_ONLY_OPEN_WORLD
@@ -35,7 +36,7 @@ def register_ortholog_tools(mcp: FastMCP) -> None:
         query: QueryStr, response_mode: ResponseMode = "compact"
     ) -> dict[str, Any]:
         async def call() -> dict[str, Any]:
-            payload = get_mgi_service().get_ortholog(query, response_mode)
+            payload = await asyncio.to_thread(get_mgi_service().get_ortholog, query, response_mode)
             payload["_meta"] = {"next_commands": after_ortholog(payload)}
             return payload
 
@@ -60,7 +61,7 @@ def register_ortholog_tools(mcp: FastMCP) -> None:
     )
     async def get_marker_diseases(query: QueryStr) -> dict[str, Any]:
         async def call() -> dict[str, Any]:
-            payload = get_mgi_service().get_diseases(query)
+            payload = await asyncio.to_thread(get_mgi_service().get_diseases, query)
             payload["_meta"] = {"next_commands": after_diseases(payload)}
             return payload
 

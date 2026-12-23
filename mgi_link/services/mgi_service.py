@@ -154,6 +154,8 @@ class MgiService:
         own = (infer_xref_source(raw), "human_symbol")  # a bare word may be a human symbol
         for src in filter(None, ("entrez_id", "human_entrez_id") if number else own):
             ids = provider.lookup_by_xref(src, number or raw)
+            if len(pairs := [(mid, "ortholog") for mid in ids]) > 1:  # AGTR1, AMY1A
+                raise self._ambiguity_error(raw, "human ortholog", pairs, provider)
             if ids:
                 return ids[0]
         return None

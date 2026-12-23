@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING, Any
 
@@ -86,7 +87,10 @@ def create_app() -> FastAPI:
             **build_info(),
         }
         try:
-            actual = verify_runtime_identity(settings.data.db_path, settings.immutable_data)
+            # First call hashes the whole index (hundreds of MB): keep it off the loop.
+            actual = await asyncio.to_thread(
+                verify_runtime_identity, settings.data.db_path, settings.immutable_data
+            )
         except DataUnavailableError, OSError:
             # A local dev build (not a restored release) reports no release identity.
             return payload

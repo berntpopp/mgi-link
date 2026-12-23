@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from typing import TYPE_CHECKING, Annotated, Any
 
 from pydantic import Field
@@ -52,8 +53,12 @@ def register_phenotype_tools(mcp: FastMCP) -> None:
         response_mode: ResponseMode = "compact",
     ) -> dict[str, Any]:
         async def call() -> dict[str, Any]:
-            payload = get_mgi_service().get_phenotypes(
-                query, mp_system=mp_system, limit=limit, mode=response_mode
+            payload = await asyncio.to_thread(
+                get_mgi_service().get_phenotypes,
+                query,
+                mp_system=mp_system,
+                limit=limit,
+                mode=response_mode,
             )
             payload["_meta"] = {"next_commands": after_phenotypes(payload)}
             return payload
@@ -86,7 +91,7 @@ def register_phenotype_tools(mcp: FastMCP) -> None:
     )
     async def get_phenotype_overview(query: QueryStr) -> dict[str, Any]:
         async def call() -> dict[str, Any]:
-            payload = get_mgi_service().get_phenotype_overview(query)
+            payload = await asyncio.to_thread(get_mgi_service().get_phenotype_overview, query)
             payload["_meta"] = {"next_commands": after_overview(payload)}
             return payload
 
@@ -122,8 +127,11 @@ def register_phenotype_tools(mcp: FastMCP) -> None:
         limit: Annotated[int, Field(ge=1, le=500, description="Max markers (default 100).")] = 100,
     ) -> dict[str, Any]:
         async def call() -> dict[str, Any]:
-            payload = get_mgi_service().find_markers_by_phenotype(
-                mp_id, include_descendants=include_descendants, limit=limit
+            payload = await asyncio.to_thread(
+                get_mgi_service().find_markers_by_phenotype,
+                mp_id,
+                include_descendants=include_descendants,
+                limit=limit,
             )
             payload["_meta"] = {"next_commands": after_find_by_pheno(payload)}
             return payload

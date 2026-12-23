@@ -148,7 +148,7 @@ def download_file(
     filename = REPORT_FILENAMES[key]
     dest = config.data_dir / filename
     headers = {"User-Agent": config.user_agent}
-    if not force:
+    if not force and dest.exists():  # a 304 without the local file would be unusable
         cached = _read_cache(config).get(url, {})
         if cached.get("etag"):
             headers["If-None-Match"] = str(cached["etag"])
