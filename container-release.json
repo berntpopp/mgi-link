@@ -30,8 +30,8 @@
   },
   "data": {
     "mode": "external-reference",
-    "release_tag": "data-mgi-6643a6289b499acf",
-    "digest": "sha256:64de29ebcfaf4c3b3bbeb9b3618ae5093f93a93ef76276a518c7e2d0d3b65203",
+    "release_tag": "data-mgi-2f78d9cbfeaca520",
+    "digest": "sha256:dc543676a1383310b5f2177a85ea1eff615d4e6f01b67e0d7917d73f184addf7",
     "schema_compatibility": [
       "1"
     ],

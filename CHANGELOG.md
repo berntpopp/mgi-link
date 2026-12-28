@@ -4,10 +4,12 @@ All notable changes to mgi-link are documented here.
 
 ## [Unreleased]
 
-## [0.10.4] - 2026-12-23
+## [0.10.4] - 2026-12-28
 
 ### Changed
 
+- Re-pin the immutable MGI data release to `data-mgi-2f78d9cbfeaca520` (MGI reports of 2026-12-21; 656,911 markers, 142,315 alleles, 286,470 genotype-phenotype rows, 15,430 MP terms, 21,928 orthologs, 4,472 disease models).
+- Align `docker/docker-compose.npm.yml` with Deploy Contract Standard v1 (`name: mgi-link`, `GF_IMAGE` fallback, explicit data volume name, and fleet internal subnet `10.251.7.0/28`).
 - Adopt `genefoundry-core` 0.2.1, pinned by commit, and refresh all locked dependencies.
 - Bump `github/codeql-action` to v4.39.6; bound the container-security job at 30 minutes.
 

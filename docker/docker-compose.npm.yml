@@ -7,14 +7,14 @@
 # gtex-link / hgnc-link fleet pattern.
 #
 #   docker compose -f docker/docker-compose.npm.yml --env-file .env.docker up -d --build
-name: mgi-link-npm
+name: mgi-link
 
 services:
   # Restores the pinned, digest-verified MGI data release (a `data-mgi-*`
   # GitHub release of this repo) into the volume and exits; only the private
   # stack network, no proxy network. No upstream download at boot.
   mgi-data-init:
-    image: ${MGI_LINK_IMAGE:?Set MGI_LINK_IMAGE to ghcr.io/berntpopp/mgi-link@sha256:<digest>}
+    image: ${GF_IMAGE:-${MGI_LINK_IMAGE}}
     pull_policy: missing
     command: ["mgi-link-data", "materialize-data"]
     environment:
@@ -49,9 +49,9 @@ services:
   mgi_link:
     # Deploy pulls the released, attested image; it never builds from source.
     # Pin a digest, not a tag: there is no `latest`, and only a digest is immutable.
-    image: ${MGI_LINK_IMAGE:?Set MGI_LINK_IMAGE to ghcr.io/berntpopp/mgi-link@sha256:<digest>}
+    image: ${GF_IMAGE:-${MGI_LINK_IMAGE}}
     pull_policy: missing
-    container_name: mgi-link-npm
+    container_name: mgi-link
     depends_on:
       mgi-data-init:
         condition: service_completed_successfully
@@ -119,11 +119,15 @@ services:
 volumes:
   mgi-data:
     driver: local
+    name: ${GF_DATA_VOLUME:-mgi-data-${GF_DATA_RELEASE_TAG:-data-mgi-2f78d9cbfeaca520}}
 
 networks:
   mgi_link_internal_net:
     driver: bridge
     name: mgi_link_internal_net
+    ipam:
+      config:
+        - subnet: ${GF_INTERNAL_SUBNET:-10.251.7.0/28}
   npm_proxy_network:
     external: true
     name: ${NPM_SHARED_NETWORK_NAME:-npm_default}
